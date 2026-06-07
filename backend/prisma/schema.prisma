@@ -1,0 +1,110 @@
+generator client { provider = "prisma-client-js" }
+
+datasource db { provider = "sqlite"; url = "file:./data/app.sqlite" }
+
+model User {
+  id               String   @id @default(uuid())
+  email            String   @unique
+  password         String
+  fullName         String
+  estateStatus     String   @default("preparing")
+  willStatus       String   @default("draft")
+  trustContactId   String?
+  createdAt        DateTime @default(now())
+
+  assets           Asset[]
+  beneficiaries    Beneficiary[]
+  transfers        Transfer[]
+  documents        Document[]
+  legacyEvents     LegacyEvent[]
+}
+
+model Asset {
+  id          String   @id @default(uuid())
+  userId      String
+  type        String
+  provider    String?
+  accountRef  String?
+  balanceOrValue Float?
+  currency    String   @default("USD")
+  status      String   @default("discovered")
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assetLinks  BeneficiaryAsset[]
+  transfers   Transfer[]
+
+  @@index([userId])
+}
+
+model Beneficiary {
+  id             String   @id @default(uuid())
+  userId         String
+  fullName       String
+  relationship   String?
+  email          String?
+  phone          String?
+  sharePercent   Float?
+  notes          String?
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetLinks     BeneficiaryAsset[]
+  transfers      Transfer[]
+
+  @@index([userId])
+}
+
+model BeneficiaryAsset {
+  id            String @id @default(uuid())
+  beneficiaryId String
+  assetId       String
+  beneficiary   Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+  asset         Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([beneficiaryId, assetId])
+}
+
+model Document {
+  id             String   @id @default(uuid())
+  userId         String
+  title          String
+  documentType   String
+  storageRef     String?
+  expiresAt      DateTime?
+  requiresReview Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Transfer {
+  id             String   @id @default(uuid())
+  userId         String
+  assetId        String
+  beneficiaryId  String
+  status         String   @default("pending")
+  trigger        String   @default("death_or_incapacity")
+  legalRef       String?
+  scheduledAt    DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime @default(now())
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset      Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model LegacyEvent {
+  id          String   @id @default(uuid())
+  userId      String
+  eventType   String
+  description String
+  resolvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
